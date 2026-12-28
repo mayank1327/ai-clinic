@@ -5,7 +5,7 @@ first command only on a fresh checkout. Keep the generated password local.
 The default port is 55432. See `.env.example` for settings.
 
 ```sh
-(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
+(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\nPSEUDONYM_KEY=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
 npm ci
 docker compose up -d --wait
 npm run typecheck
@@ -68,9 +68,8 @@ unique. These are observations about the input, not constraints on future files.
 
 Dates must be finite and death cannot precede birth when both are known.
 Gender must contain a non-whitespace character when present. The database
-checks token length only. D8 will generate a secret-backed patient token
-independent of the run, normalize missing values, flag unreliable dates and
-validate safe gender categories. Exact dates and stable tokens still pose
+checks token length only. The patient processor generates a secret-backed token independent of the run,
+normalizes missing values and flags unreliable dates and unrecognized gender labels. Exact dates and stable tokens still pose
 linkage risk. Keep them internal and return aggregate results only.
 
 ## Conditions
@@ -238,3 +237,39 @@ and persistence, with a 128 MiB JavaScript old-space limit. All 3,784 batches
 were at most 500 records. Patients 3,539, conditions 35,874, medications
 371,210 and observations 1,480,409 totaled 1,891,032 records with no width
 or numbering errors. These counts describe this copy only.
+
+## Patient processing
+
+Use a dedicated random 32-byte `PSEUDONYM_KEY` encoded as 64 hex characters.
+For an existing setup missing this setting, generate it once with
+`openssl rand -hex 32` and store it only in the ignored local environment.
+Changing it changes all links. Never reuse the database password as this key.
+Child processors should call `createProtector().reference("patient", rawId)`.
+HMAC-SHA-256 uses distinct namespaces for identities and row fingerprints.
+
+Call `startPatients` with a connected client inside a transaction and a fresh
+running import. Await `write` for each patient batch, then `finish` before
+processing children. The caller owns commit and rollback. Each batch writes
+only protected tokens, keyed fingerprints, retained attributes and safe issue
+metadata to a temporary table. Set-based SQL resolves the whole file before
+inserting patients, recording issues and updating the patients summary.
+
+- Trim surrounding ID spaces and preserve case. Reject missing IDs, the
+  placeholder null, control characters and damaged text. Do not require UUIDs.
+  Rows with broken widths are rejected without inspecting identity.
+- Compare all original decoded fields by name before any conversions affect
+  comparison. For identical copies keep the lowest record number. If any
+  version differs, reject all rows for that ID, including repeated copies.
+  Even a difference in an omitted field can indicate a conflicting identity.
+  Identical copies cannot be distinguished from intentional repetitions.
+- Accept ISO dates and timestamps, keeping the written day without offset
+  shifts. A missing birth date gets a warning. A blank death date is unknown
+  and expected. Clear only an invalid date, retaining a valid counterpart.
+  If death precedes birth, clear both and warn. Unknown birth dates cannot
+  establish age eligibility.
+- Trim and uppercase recorded gender codes F, M and X. Leave missing or
+  unrecognized labels null with a warning. Never infer gender from names.
+- A correction alone counts as accepted. A retained row with any warnings
+  counts once as accepted with warnings. Rejections and duplicate removals
+  take precedence. Issue totals count occurrences, rule totals count distinct
+  affected records. Never log incoming batches, keys or database parameters.
