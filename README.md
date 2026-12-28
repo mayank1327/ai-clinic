@@ -204,3 +204,37 @@ count issues by issue ID and affected records by distinct (source_file,
 row_number) pairs, including when grouping by rule. Do not sum issue counts
 to derive terminal row outcomes. Keep this trace internal because record
 numbers can link back to source files.
+
+## CSV intake
+
+Consume `readCsvBatches(directory, batchSize)` from `src/pipeline/intake.ts`
+with `for await`. Await handling of each batch before requesting the next.
+The default is 500 records. The reader opens the four required files and checks
+their headers before delivering any rows. It yields patients, conditions,
+medications and observations in that order. A batch never spans files.
+
+Use UTF-8 comma-separated files with the exact supplied column names in any
+order. A BOM is allowed. Missing, extra or duplicate headers fail preflight.
+CSV quoting is decoded. Spaces, empty strings, timestamps and repeated values
+are preserved. Never log the resulting fields.
+
+- Each batch identifies its source file. Records start at 2 and count logical
+  records, including malformed widths and blank lines. A quoted newline is
+  part of its field.
+- Wrong-width records carry only their number, `column_count` and the D6 rule
+  `invalid_value`. Reading continues. Header-only child files yield an empty
+  batch with a `header_only` warning. A header-only patient file is fatal.
+- Unreadable files, broken quoting and parser limits are fatal. The parser
+  uses a 262,144 record-size setting and a 256-field ceiling to bound malformed
+  input. Errors contain only fixed filenames and codes. Preflight cannot
+  detect all later failures. Downstream code must discard incomplete runs.
+- Intake performs no clinical validation, deduplication, conversion or database
+  writes. Consumers control memory use by choosing a reasonable batch size
+  and releasing processed batches.
+
+Local verification used a temporary extraction of the supplied ZIP. Parsing,
+mapping and checking record numbers took 10.26 seconds, excluding extraction
+and persistence, with a 128 MiB JavaScript old-space limit. All 3,784 batches
+were at most 500 records. Patients 3,539, conditions 35,874, medications
+371,210 and observations 1,480,409 totaled 1,891,032 records with no width
+or numbering errors. These counts describe this copy only.

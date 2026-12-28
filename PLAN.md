@@ -1,6 +1,6 @@
 # Dumroo Mini Clinical Data Platform
 
-**Status — D6 verified.** Manual review and commit pending. D7 has not started.
+**Status — D7 verified.** Manual review and commit pending. D8 has not started.
 
 The operator imports four CSVs into one PostgreSQL database. Researchers query the latest verified dataset through a count-only API. The required diabetes question is the end-to-end test.
 
@@ -83,13 +83,13 @@ For each schema check, migrate a fresh test database and exercise valid and inva
 
 ### Logic
 
-- [ ] **D7 — Read and validate the folder** · `src/pipeline/intake.ts`, `rules.ts`
-  - Preflight filenames, readable files and named headers. Stream quoted CSV records, number them consistently and batch writes. Validate calendar dates before removing time, with no timezone conversion. Use a run-scoped, database-backed set of protected full-row fingerprints before normalization to bound memory.
-  - Fail the run on missing required headers, broken CSV structure or an empty patient file. Accept header-only child files with a visible warning. Distinguish blanks from missing columns. Compare complete original fields, including timestamps. Identical rows can still represent real repeats, so document that limitation.
-  - **Verify** reordered headers, quoted commas, malformed input, impossible dates, different same-day events and duplicates across batches.
+- [x] **D7 — Read and validate the folder** · `src/pipeline/intake.ts`, `tests/intake.test.ts`
+  - Preflight the four files and headers before yielding batches. Preserve decoded fields, logical record numbers and repeats. Emit safe width errors and warnings for header-only child files. Stop on unreadable input, invalid headers, header-only patients or broken CSV structure.
+  - **Verify** reordered headers, quoting, blanks, malformed records, numbering, backpressure, cancellation and full-folder counts.
   - **Commit** `feat: stream and validate clinical CSV inputs`
 
 - [ ] **D8 — Establish trusted patient links** · `src/pipeline/patients.ts`, `privacy.ts`
+  - Shared processing rules for D8–D11, deferred from structural intake by request. Validate calendar dates before removing time without timezone conversion. Check protected full-row fingerprints across batches before normalization, including timestamps. Keep memory bounded and test impossible dates, repeats and distinct same-day events.
   - Generate stable secret-backed references with separate namespaces for patients and any retained encounter or payer links. Reject blank IDs, remove exact repeats and quarantine all conflicting versions of an ID before processing children. Never match by name.
   - Keep patients without events. Flag unusable dates, preserve reliable fields and exclude uncertain ages from age filters. A blank death date proves nothing about survival.
   - **Verify** stable reruns, namespace separation, conflicting IDs across batches, missing birth dates and absence of source identifiers in stored results and logs.
@@ -189,4 +189,5 @@ Append one entry per module. Record actual mistakes, rejected suggestions and co
 | D3 | Reviewed all six source columns and implemented and tested the conditions schema. | Use a generated event key and nonunique indexes. The 2,401 repeated patient/code pairs included no exact row duplicates. Retain same-day events and allow missing dates. | Typecheck and development migration passed. 16 D3 tests passed, 63/63 overall, including cross-run rejection. | `0a262a2` |
 | D4 | Profiled all 13 columns, designed the medication schema and tested combination and repeat prescriptions. Simplified test inputs to named fields. | Keep ingredient arrays, protected encounter links, dispensing counts and reason codes. Omit payer, financial amounts and redundant reason labels. D10 must address 70 reversed date pairs. | Typecheck and development migration passed. 18 D4 tests passed, 81/81 overall. | `297068e` |
 | D5 | Profiled all eight observation fields, rechecked full-row repeats and tested the typed observations schema. | Preserve numeric sources and optional comparable pairs. Use category codes instead of unrestricted text. Split patient/date and code/value indexes to support separate query patterns. D11 owns unit mapping and safe categories. | 1,249 extra copies and five multi-unit numeric codes confirmed. Typecheck and development migration passed. 28 D5 tests passed, 109/109 overall. Verified the committed migration and tests despite the D4 commit title. Typecheck and all 109 tests passed again. | `2a88ccb` |
-| D6 | Designed the issue schema, reviewed traceability and tested privacy and reporting constraints. | Generate fixed reasons from rule codes, allow only known filenames and headers, and use logical CSV record numbers starting at 2. No patient link or free-text input. | Three same-rule warnings traced to two distinct records. Typecheck and development migration passed. 15 D6 tests passed, 124/124 overall. | Pending |
+| D6 | Designed the issue schema, reviewed traceability and tested privacy and reporting constraints. | Generate fixed reasons from rule codes, allow only known filenames and headers, and use logical CSV record numbers starting at 2. No patient link or free-text input. | Three same-rule warnings traced to two distinct records. Typecheck and development migration passed. 15 D6 tests passed, 124/124 overall. | `3fdc1d6` |
+| D7 | Reviewed schemas, approved rules and CSV headers. Implemented structural streaming intake and tests. Fixed TypeScript narrowing of the iterator result after the initial build failed. | Use strict header sets and logical numbering. Recover wrong-width records as invalid_value without their contents. Preserve dates and repeats for processing. | 22 intake tests and 146/146 overall passed. Timed 1,891,032 records in 3,784 batches in 10.26 s, zero structural or numbering errors. | Pending |
