@@ -35,7 +35,8 @@ async function beginRun(db: PoolClient): Promise<string> {
   return run.rows[0].run_id;
 }
 
-export async function runPipeline(pool: Pool, directory: string, signal?: AbortSignal) {
+export async function runPipeline(pool: Pool, directory: string, signal?: AbortSignal,
+  progress?: (stage: SourceFile | "verifying" | "publishing") => void) {
   let db: PoolClient | undefined;
   let runId: string | undefined;
   let current: SourceFile | undefined;
@@ -51,6 +52,7 @@ export async function runPipeline(pool: Pool, directory: string, signal?: AbortS
         runId = await beginRun(db);
       }
       current = sourceFile;
+      progress?.(sourceFile);
       await db.query("BEGIN");
       const service = await processors[sourceFile](db, runId!, protector);
       let count = 0;
@@ -66,9 +68,11 @@ export async function runPipeline(pool: Pool, directory: string, signal?: AbortS
     }
     current = undefined;
     if (!db || !runId) throw new ReconciliationError();
+    progress?.("verifying");
     const { files, summary } = await verifyRun(db, runId, inputs);
     signal?.throwIfAborted();
 
+    progress?.("publishing");
     await db.query("BEGIN");
     await db.query("UPDATE pipeline_runs SET active = false WHERE active");
     const published = await db.query(`

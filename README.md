@@ -18,6 +18,47 @@ Changing the password in the file alone will not change an existing database.
 Jest uses `clinic_test`. Both migration and test commands compile TypeScript first.
 Use `docker compose stop` to stop PostgreSQL without removing local data.
 
+## Run the import
+
+After setup, extract the supplied ZIP locally. Point the command at the folder
+that directly contains `patients.csv`, `conditions.csv`, `medications.csv` and
+`observations.csv`. Run from the project root with the database running.
+
+```sh
+npm run pipeline -- --data-dir ./clinical-data
+```
+
+Replace `./clinical-data` with any matching folder, quoting paths with spaces.
+Keep sensitive information out of folder names. npm normally echoes its
+arguments. Use `npm --silent run pipeline -- --data-dir ./clinical-data` to
+suppress npm's command banner while keeping the import report.
+
+The command compiles TypeScript, checks all headers and processes one file
+per transaction. Only after verification does it switch the active run in
+a short transaction. A failed reimport leaves the last successful run active.
+Older runs and completed files from failed attempts occupy database space.
+Only one import can run at a time. Ctrl+C requests cancellation at the next
+checkpoint, which can take time during a database operation. An abandoned
+run is marked interrupted on the next import.
+
+The report lists counts per file. Input equals accepted without warnings
+plus rows accepted with warnings, rejected rows and duplicates. Stored equals
+the two accepted counts combined. Rule counts are distinct affected records
+and can overlap. Issues include corrections. Use the run number and filename
+to trace record numbers internally in `data_quality_issues`. The CLI prints
+only safe metadata and aggregates. Duration excludes the build. Peak RSS
+measures the Node import process, excluding PostgreSQL and Docker.
+
+| Exit | Meaning |
+|---|---|
+| 0 | Success or help |
+| 1 | Configuration, build or unexpected failure |
+| 2 | Usage, input or parsing failure |
+| 3 | Verification failed |
+| 4 | Database failure |
+| 5 | Another import is running |
+| 130 | Import interrupted at a checkpoint |
+
 ## Import runs
 
 Each row in `pipeline_runs` describes one import. No source identifiers, filenames

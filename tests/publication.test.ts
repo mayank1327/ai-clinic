@@ -1,5 +1,6 @@
+import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPool } from "../src/db";
@@ -179,4 +180,62 @@ test("a database failure rolls back the current file including its quality issue
   expect(Object.keys(failed.summary)).toEqual(["patients"]);
   const records = await pool.query("SELECT run_id FROM conditions WHERE run_id = $1", [failed.run_id]);
   expect(records.rowCount).toBe(0);
+});
+
+function runCli(args: string[], interrupt = false) {
+  return new Promise<{ code: number | null; output: string }>((resolve, reject) => {
+    const child = spawn(process.execPath, ["dist/src/cli.js", ...args], {
+      env: { ...process.env, NODE_ENV: "test", PGOPTIONS: "-c search_path=" + schema },
+      timeout: 10000, killSignal: "SIGKILL",
+    });
+    let output = "";
+    child.stdout.on("data", chunk => {
+      output += chunk;
+      if (interrupt && output.includes("Processing conditions.csv")) {
+        interrupt = false;
+        child.kill("SIGTERM");
+      }
+    });
+    child.stderr.on("data", chunk => { output += chunk; });
+    child.once("error", reject);
+    child.once("close", code => resolve({ code, output }));
+  });
+}
+
+test("CLI reports only aggregate results and handles paths containing spaces", async () => {
+  const alternate = join(directory, "alternate folder");
+  await mkdir(alternate);
+  for (const file of Object.keys(headers)) await copyFile(join(directory, file), join(alternate, file));
+  const { code, output } = await runCli(["--data-dir", alternate]);
+  expect(code).toBe(0);
+  expect(output).toContain("Succeeded | active run");
+  expect(output).toContain("conditions.csv | input 4 | accepted 1 | warnings 0 | rejected 2 | duplicates 1 | stored 1");
+  expect(output).toContain("Issues 2 | affected rows 1");
+  expect(output).toContain("exact_duplicate: 1");
+  expect(output).toContain("Duration");
+  expect(output).not.toContain(directory);
+  expect(output).not.toMatch(/orphan|malformed|44054006|Diabetes|2000-01-01|Metformin/);
+});
+
+test("CLI rejects invalid options and missing inputs without echoing arguments", async () => {
+  const usage = await runCli(["--private-marker"]);
+  expect(usage.code).toBe(2);
+  expect(usage.output).not.toContain("private-marker");
+  const missing = await runCli(["--data-dir", join(directory, "private-marker")]);
+  expect(missing.code).toBe(2);
+  expect(missing.output).toContain("input_error");
+  expect(missing.output).not.toContain("private-marker");
+  expect(await runs()).toEqual([]);
+});
+
+test("CLI termination rolls back the current file and keeps the active run", async () => {
+  const first = await runPipeline(pool, directory);
+  await csv("conditions.csv", ...Array(10000).fill("2020-01-01,,test,,44054006,Diabetes"));
+  const stopped = await runCli(["--data-dir", directory], true);
+  expect(stopped.code).toBe(130);
+  expect(stopped.output).toContain("interrupted");
+  expect(await runs()).toMatchObject([
+    { run_id: first.runId, active: true },
+    { status: "failed", failure_code: "interrupted", active: false },
+  ]);
 });

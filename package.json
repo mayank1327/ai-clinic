@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "pipeline": "npm run build --silent && node --env-file=.env dist/src/cli.js",
     "migrate": "npm run build --silent && node --env-file=.env dist/src/migrate.js",
     "test": "npm run build --silent && node --env-file=.env node_modules/jest/bin/jest.js --runInBand"
   },
