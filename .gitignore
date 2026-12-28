@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+*.log
+*.csv
+*.zip
+coherent-clinical-data-csv/
+data/
+reports/
+secrets/
+*.key
+*.pem
+.DS_Store
