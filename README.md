@@ -72,3 +72,29 @@ checks token length only. D8 will generate a secret-backed patient token
 independent of the run, normalize missing values, flag unreliable dates and
 validate safe gender categories. Exact dates and stable tokens still pose
 linkage risk. Keep them internal and return aggregate results only.
+
+## Conditions
+
+Each diagnosis event gets a generated `event_id bigint` primary key. Its required
+`run_id bigint` and protected patient reference must match one row in `patients`
+through a composite foreign key.
+
+| conditions.csv column | Stored field | Reason |
+|---|---|---|
+| PATIENT | Required `patient_id bytea` | Use the same protected identity as the parent patient within this run. |
+| ENCOUNTER | Nullable `encounter_id bytea` | Link related events using a 32-byte token in a separate encounter namespace. A missing visit does not invalidate a diagnosis. |
+| CODE | Nullable `code text` | Preserve the clinical code exactly for diagnosis queries. |
+| DESCRIPTION | Nullable `description text` | Keep a safe clinical label for interpretation. A label alone cannot establish a specific SNOMED code. |
+| START | Nullable `start_date date` | Preserve known onset dates. An undated diagnosis can still support an any-date query. |
+| STOP | Nullable `stop_date date` | Preserve known end dates. Missing does not establish ongoing disease. |
+
+At least one of code and description is required. Store absent fields as null,
+never whitespace. Dates must be finite and stop cannot precede start. In the
+supplied 35,874 rows, 22,007 lack STOP and nine events start and stop on the
+same day. There are 2,401 repeated patient/code pairs and no exact row repeats.
+
+The nonunique index on `(run_id, code, patient_id)` supports diagnosis counts.
+The index on `(run_id, patient_id)` supports patient history and foreign key
+checks without requiring a code. Neither collapses events. Source duplicate
+detection, token generation, safe label handling and invalid-date decisions
+belong to processing.
