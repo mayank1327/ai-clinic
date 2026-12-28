@@ -314,3 +314,69 @@ inserting patients, recording issues and updating the patients summary.
   counts once as accepted with warnings. Rejections and duplicate removals
   take precedence. Issue totals count occurrences, rule totals count distinct
   affected records. Never log incoming batches, keys or database parameters.
+
+## Research count contract
+
+`POST /api/v1/research/count` accepts JSON. This section defines the contract
+only. The endpoint is not implemented yet.
+
+Supply at least one clinical filter. Each filter can appear once. All filters
+must match the same patient in the same active successful run (AND). Count
+each patient once, regardless of how many events match.
+
+| Filter | Permitted fields and meaning |
+|---|---|
+| `diagnosis` | `code` is a nonempty clinical code string. Any diagnosis date qualifies, including dates after treatment. |
+| `medication` | `genericName` is one normalized ingredient, including in combination products. Omit `event` for any exposure. Set it to `first_start` to require a reliable earliest start across matching prescriptions. |
+| `observation` | Require a test `code`, `operator`, finite numeric `value` and compatible canonical `unit`. Use `lt`, `lte`, `eq`, `gte` or `gt`. All comparisons, including optional timing, apply to one normalized result. Negative thresholds are allowed. |
+| `age` | Require `min` in whole nonnegative years and `at` equal to `first_medication_start`. Compare completed years on the first start date. |
+
+Both `age` and the optional observation timing `after_first_medication_start`
+require `medication.event` set to `first_start`. A timed result must be on a
+strictly later calendar day. Unknown first starts cannot qualify. Missing
+birth dates exclude patients from age-based counts only.
+
+Independent request bodies, one per request
+
+```json
+{"diagnosis":{"code":"44054006"}}
+```
+```json
+{"medication":{"genericName":"lisinopril"}}
+```
+```json
+{"observation":{"code":"8480-6","operator":"gte","value":120,"unit":"mm[Hg]"}}
+```
+
+Mandatory research request
+
+```json
+{
+  "diagnosis": { "code": "44054006" },
+  "medication": { "genericName": "metformin", "event": "first_start" },
+  "age": { "min": 18, "at": "first_medication_start" },
+  "observation": {
+    "code": "4548-4", "operator": "gt", "value": 5.7, "unit": "%",
+    "timing": "after_first_medication_start"
+  }
+}
+```
+
+Only the listed fields are permitted. No identifiers, patient exclusions,
+arbitrary fields, SQL, individual records or breakdowns. Responses never
+echo input, underlying errors or query details. The success count below is
+illustrative. Failed queries never return a count.
+
+| HTTP | Meaning | JSON body |
+|---|---|---|
+| 200 | At least 10 patients | `{"status":"success","count":12}` |
+| 200 | Any count from 0 to 9 | `{"status":"suppressed"}` |
+| 400 | Malformed request | `{"status":"error","code":"invalid_request"}` |
+| 403 | Prohibited filter | `{"status":"error","code":"prohibited_filter"}` |
+| 422 | Unsupported combination or unit | `{"status":"error","code":"unsupported_query"}` |
+| 503 | No active dataset or database unavailable | `{"status":"error","code":"dataset_unavailable"}` |
+| 500 | Unexpected failure | `{"status":"error","code":"internal_error"}` |
+
+Run `npm run typecheck` to check the contract examples. TypeScript checks
+request shapes during development. Runtime input validation and disclosure
+controls remain separate steps.
