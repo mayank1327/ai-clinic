@@ -1,6 +1,6 @@
 # Dumroo Mini Clinical Data Platform
 
-**Status — D4 verified.** Manual review and commit pending. D5 has not started.
+**Status — D5 verified.** Manual review and commit pending. D6 has not started.
 
 The operator imports four CSVs into one PostgreSQL database. Researchers query the latest verified dataset through a count-only API. The required diabetes question is the end-to-end test.
 
@@ -71,7 +71,7 @@ For each schema check, migrate a fresh test database and exercise valid and inva
   - **Verify** repeated prescriptions, combination products and missing dates are representable. Reject an unknown patient.
   - **Commit** `feat: model prescriptions and generic ingredients`
 
-- [ ] **D5 — Separate numeric and qualitative results** · `migrations/005_observations.sql`
+- [x] **D5 — Separate numeric and qualitative results** · `migrations/005_observations.sql`
   - Store event key, patient link, date, test identity, result type and either a normalized decimal with canonical unit or a controlled qualitative result. Keep unresolved measurements out of comparable numeric fields. Index run, test, patient and date.
   - **Verify** a valid percentage and a unitless qualitative result pass. Mixed result types and comparable values without units fail.
   - **Commit** `feat: model typed observations and normalized measurements`
@@ -187,4 +187,5 @@ Append one entry per module. Record actual mistakes, rejected suggestions and co
 | D1 | Designed and reviewed pipeline_runs, its summary constraint, partial unique index and integration tests. Documented fields in README. | Derive run totals from reconciled file counts. Allow overlapping rule counts and partial summaries on failure. Limit failures to fixed codes. | Sandbox initially blocked localhost. Authorized rerun passed. Final build and 30/30 tests passed, including 27 D1 cases. Development migration succeeded. | `c6a924b` |
 | D2 | Reviewed aggregate completeness and distinct counts for all 25 patient columns. Designed patients, documented retention decisions and tested database constraints. | Keep nullable event-relevant dates and recorded gender. Replace Id with a 32-byte token scoped by run in the primary key. Omit 21 fields to reduce linkage risk. Token generation remains in D8. | Typecheck passed. 17 D2 tests passed, 47/47 overall. Local development migration succeeded. | `915bac0` |
 | D3 | Reviewed all six source columns and implemented and tested the conditions schema. | Use a generated event key and nonunique indexes. The 2,401 repeated patient/code pairs included no exact row duplicates. Retain same-day events and allow missing dates. | Typecheck and development migration passed. 16 D3 tests passed, 63/63 overall, including cross-run rejection. | `0a262a2` |
-| D4 | Profiled all 13 columns, designed the medication schema and tested combination and repeat prescriptions. Simplified test inputs to named fields. | Keep ingredient arrays, protected encounter links, dispensing counts and reason codes. Omit payer, financial amounts and redundant reason labels. D10 must address 70 reversed date pairs. | Typecheck and development migration passed. 18 D4 tests passed, 81/81 overall. | Pending |
+| D4 | Profiled all 13 columns, designed the medication schema and tested combination and repeat prescriptions. Simplified test inputs to named fields. | Keep ingredient arrays, protected encounter links, dispensing counts and reason codes. Omit payer, financial amounts and redundant reason labels. D10 must address 70 reversed date pairs. | Typecheck and development migration passed. 18 D4 tests passed, 81/81 overall. | `297068e` |
+| D5 | Profiled all eight observation fields, rechecked full-row repeats and tested the typed observations schema. | Preserve numeric sources and optional comparable pairs. Use category codes instead of unrestricted text. Split patient/date and code/value indexes to support separate query patterns. D11 owns unit mapping and safe categories. | 1,249 extra copies and five multi-unit numeric codes confirmed. Typecheck and development migration passed. 28 D5 tests passed, 109/109 overall. | Pending |

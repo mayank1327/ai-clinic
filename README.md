@@ -135,3 +135,51 @@ alone ignores missing dates and cannot establish eligibility in that case.
 Across 371,210 rows, 9,428 patient/code pairs repeat, 11,819 stops are blank,
 70 stops precede their start day and 83,270 rows lack both reason fields.
 Three medication codes have more than one description.
+
+## Observations
+
+Each result has a generated `event_id bigint` primary key. The required
+`run_id bigint` and patient token reference the same row in `patients`.
+Repeated readings can share a patient, test, date and value.
+
+| observations.csv column | Stored field and reason |
+|---|---|
+| PATIENT | Required protected `patient_id bytea` for same-run linkage. |
+| ENCOUNTER | Optional 32-byte `encounter_id bytea` token for visit linkage. |
+| DATE | Optional finite `observation_date date`. Undated results cannot establish timing. |
+| CODE | `code text` preserves punctuation and supports exact test filters. |
+| DESCRIPTION | Safe `description text` preserves test context. Require a nonblank code or description. |
+| TYPE | Required `value_type text` distinguishes numeric and text results. |
+| VALUE | Keep a finite `source_value numeric` for numeric results so conversions can be checked. For text keep only a controlled `qualitative_code text`, never the raw narrative. |
+| UNITS | Optional `source_unit text` preserves safe original measurement units or qualitative markers. |
+
+Numeric results may have a finite `normalized_value numeric` with a
+`normalized_unit text`. Both must be present together and require a source
+unit. Leave both null for unresolved measurements. Comparisons use only the
+normalized pair for the requested test. Text results cannot have numeric fields
+or normalized units. The database checks category syntax only. D11 must allow
+only reviewed categories per test, validate labels and units, convert compatible
+measurements and record exclusions. No raw text fallback is available.
+
+**Source review.** Of 1,480,409 rows, 1,372,101 were numeric and 108,308 text.
+There were 155 test codes, 69,531 missing encounters and 51,831 blank units,
+all on text rows. Another 1,539 text rows used the literal unit `null`.
+All 482 negative readings were bone-density T-scores. The 2,144 ECG results
+were distinct long strings. Exclude unreviewed payloads from storage.
+Full-row comparison found 1,249 extra copies. D11 handles repeats before
+normalization, without a uniqueness constraint on clinical fields.
+
+| Numeric test codes with multiple units | Observed units |
+|---|---|
+| 10834-0 | g/L and g/dL |
+| 6768-6, 1742-6, 1920-8 | U/L and [iU]/L |
+| 33914-3 | mL/min/{1.73_m2} and mL/min |
+
+Sharing a code does not prove unit equivalence. In particular, the last pair
+differs in whether a body surface area is specified.
+
+Two nonunique B-trees cover the main access paths. `(run_id, patient_id,
+observation_date)` supports patient histories, date ranges and foreign key
+checks. `(run_id, code, normalized_value)` supports test lookup and numeric
+ranges. Keeping these separate avoids an extra wide index on every result.
+Recheck query plans after the full import.
