@@ -183,3 +183,24 @@ observation_date)` supports patient histories, date ranges and foreign key
 checks. `(run_id, code, normalized_value)` supports test lookup and numeric
 ranges. Keeping these separate avoids an extra wide index on every result.
 Recheck query plans after the full import.
+
+## Data quality issues
+
+One `data_quality_issues` row records one issue. Only `field` is nullable.
+
+| Fields | Purpose |
+|---|---|
+| `issue_id bigint`, `run_id bigint` | Generated identity primary key and required reference to the import run. No patient link is required, even for an unknown patient rejection. |
+| `source_file text`, `row_number bigint` | One of the four CSV basenames and the original logical CSV record number. The header is 1, data starts at 2 and embedded quoted newlines do not increment the record number. Assign before filtering. |
+| `field text` | Exact header name from that file, or null for a whole-record issue. Never store the field value. |
+| `rule_code text`, `reason text` | Fixed rule code and database-generated explanation. Unknown codes and caller-supplied explanations are rejected. Extend the mapping by migration before introducing a new code. |
+| `action text` | One of rejected, duplicate_removed, warning or corrected. The processing layer selects the action. |
+| `created_at timestamptz` | Finite issue creation time, defaulting to the database clock. |
+
+The nonunique indexes on `(run_id, source_file, row_number)` and
+`(run_id, rule_code)` support record tracing and per-rule lookups. Both support
+filtering by run. Multiple issues may share a record and rule. Within a run,
+count issues by issue ID and affected records by distinct (source_file,
+row_number) pairs, including when grouping by rule. Do not sum issue counts
+to derive terminal row outcomes. Keep this trace internal because record
+numbers can link back to source files.

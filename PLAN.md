@@ -1,6 +1,6 @@
 # Dumroo Mini Clinical Data Platform
 
-**Status — D5 verified and committed.** D6 has not started.
+**Status — D6 verified.** Manual review and commit pending. D7 has not started.
 
 The operator imports four CSVs into one PostgreSQL database. Researchers query the latest verified dataset through a count-only API. The required diabetes question is the end-to-end test.
 
@@ -76,7 +76,7 @@ For each schema check, migrate a fresh test database and exercise valid and inva
   - **Verify** a valid percentage and a unitless qualitative result pass. Mixed result types and comparable values without units fail.
   - **Commit** `feat: model typed observations and normalized measurements`
 
-- [ ] **D6 — Make row decisions auditable** · `migrations/006_data_quality_issues.sql`
+- [x] **D6 — Make row decisions auditable** · `migrations/006_data_quality_issues.sql`
   - Store issue key, run foreign key, file, record number, field, rule, safe reason and action. Index run, file and record number. Allow multiple issues per row without requiring a patient link.
   - **Verify** an orphan rejection and two warnings for one row are traceable without storing raw values.
   - **Commit** `feat: record safe row-level data quality issues`
@@ -189,3 +189,4 @@ Append one entry per module. Record actual mistakes, rejected suggestions and co
 | D3 | Reviewed all six source columns and implemented and tested the conditions schema. | Use a generated event key and nonunique indexes. The 2,401 repeated patient/code pairs included no exact row duplicates. Retain same-day events and allow missing dates. | Typecheck and development migration passed. 16 D3 tests passed, 63/63 overall, including cross-run rejection. | `0a262a2` |
 | D4 | Profiled all 13 columns, designed the medication schema and tested combination and repeat prescriptions. Simplified test inputs to named fields. | Keep ingredient arrays, protected encounter links, dispensing counts and reason codes. Omit payer, financial amounts and redundant reason labels. D10 must address 70 reversed date pairs. | Typecheck and development migration passed. 18 D4 tests passed, 81/81 overall. | `297068e` |
 | D5 | Profiled all eight observation fields, rechecked full-row repeats and tested the typed observations schema. | Preserve numeric sources and optional comparable pairs. Use category codes instead of unrestricted text. Split patient/date and code/value indexes to support separate query patterns. D11 owns unit mapping and safe categories. | 1,249 extra copies and five multi-unit numeric codes confirmed. Typecheck and development migration passed. 28 D5 tests passed, 109/109 overall. Verified the committed migration and tests despite the D4 commit title. Typecheck and all 109 tests passed again. | `2a88ccb` |
+| D6 | Designed the issue schema, reviewed traceability and tested privacy and reporting constraints. | Generate fixed reasons from rule codes, allow only known filenames and headers, and use logical CSV record numbers starting at 2. No patient link or free-text input. | Three same-rule warnings traced to two distinct records. Typecheck and development migration passed. 15 D6 tests passed, 124/124 overall. | Pending |
