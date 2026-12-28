@@ -1,38 +1,22 @@
 import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
-import { createPool } from "../src/db";
-import { migrate } from "../src/migrate";
+import { processingDb } from "./processing-db";
 import { calendarDate } from "../src/pipeline/dates";
 import { createProtector } from "../src/pipeline/privacy";
 import { startPatients } from "../src/pipeline/patients";
 import type { CsvRecord } from "../src/pipeline/intake";
 
-const pool = createPool();
+const fixture = processingDb();
+const { newRun } = fixture;
 const key = randomBytes(32).toString("hex");
 const protector = createProtector(key);
 let db: PoolClient;
 let runId: string;
 
-async function newRun(): Promise<string> {
-  const result = await db.query("INSERT INTO pipeline_runs DEFAULT VALUES RETURNING run_id");
-  return result.rows[0].run_id;
-}
-
-beforeAll(async () => {
-  const result = await pool.query("SELECT current_database() AS name");
-  if (result.rows[0].name !== "clinic_test") throw new Error("Expected clinic_test.");
-  await migrate(pool);
-});
 beforeEach(async () => {
-  db = await pool.connect();
-  await db.query("BEGIN");
+  db = fixture.client;
   runId = await newRun();
 });
-afterEach(async () => {
-  await db.query("ROLLBACK");
-  db.release();
-});
-afterAll(() => pool.end());
 
 function row(rowNumber: number, Id: string, changes: Record<string, string> = {}): CsvRecord {
   return { rowNumber, fields: {

@@ -1,6 +1,6 @@
 # Dumroo Mini Clinical Data Platform
 
-**Status — D8 verified.** Manual review and commit pending. D9 has not started.
+**Status — D9 verified.** Manual review and commit pending. D10 has not started.
 
 The operator imports four CSVs into one PostgreSQL database. Researchers query the latest verified dataset through a count-only API. The required diabetes question is the end-to-end test.
 
@@ -95,7 +95,7 @@ For each schema check, migrate a fresh test database and exercise valid and inva
   - **Verify** stable reruns, namespace separation, conflicting IDs across batches, missing birth dates and absence of source identifiers in stored results and logs.
   - **Commit** `feat: validate patients and protect source identifiers`
 
-- [ ] **D9 — Load diagnoses** · `src/pipeline/conditions.ts`
+- [x] **D9 — Load diagnoses** · `src/pipeline/conditions.ts`
   - Apply the known-patient check to every child file. Reject unknown or quarantined links. Preserve separate episodes, flag incomplete date pairs and retain usable diagnoses with missing dates. A blank stop does not establish active disease.
   - **Verify** orphan handling, repeated codes, conflicting dates and description-only diagnoses. Only the specified code qualifies for the mandatory diagnosis.
   - **Commit** `feat: ingest diagnoses and preserve distinct clinical events`
@@ -191,4 +191,5 @@ Append one entry per module. Record actual mistakes, rejected suggestions and co
 | D5 | Profiled all eight observation fields, rechecked full-row repeats and tested the typed observations schema. | Preserve numeric sources and optional comparable pairs. Use category codes instead of unrestricted text. Split patient/date and code/value indexes to support separate query patterns. D11 owns unit mapping and safe categories. | 1,249 extra copies and five multi-unit numeric codes confirmed. Typecheck and development migration passed. 28 D5 tests passed, 109/109 overall. Verified the committed migration and tests despite the D4 commit title. Typecheck and all 109 tests passed again. | `2a88ccb` |
 | D6 | Designed the issue schema, reviewed traceability and tested privacy and reporting constraints. | Generate fixed reasons from rule codes, allow only known filenames and headers, and use logical CSV record numbers starting at 2. No patient link or free-text input. | Three same-rule warnings traced to two distinct records. Typecheck and development migration passed. 15 D6 tests passed, 124/124 overall. | `3fdc1d6` |
 | D7 | Reviewed schemas, approved rules and CSV headers. Implemented structural streaming intake and tests. Fixed TypeScript narrowing of the iterator result after the initial build failed. | Use strict header sets and logical numbering. Recover wrong-width records as invalid_value without their contents. Preserve dates and repeats for processing. | 22 intake tests and 146/146 overall passed. Timed 1,891,032 records in 3,784 batches in 10.26 s, zero structural or numbering errors. | `4a81126` |
-| D8 | Implemented HMAC references, date validation, batch staging, conflict resolution, issue persistence and patient reconciliation. Added a guard against reusing a finished processor. | Reject all conflicting versions. Preserve reliable date fields, clear contradictory pairs, and treat absent death dates as unknown. Keep a separate local secret outside Git. | Typecheck passed. 18 D8 tests and 164/164 overall passed. Isolated clinic_test run processed 3,539 patients in 8 batches in 207.61 ms. All accepted, 0 warnings, rejections, duplicates or corrections. Confirmed 3,539 distinct tokens and rollback. | Pending |
+| D8 | Implemented HMAC references, date validation, batch staging, conflict resolution, issue persistence and patient reconciliation. Added a guard against reusing a finished processor. | Reject all conflicting versions. Preserve reliable date fields, clear contradictory pairs, and treat absent death dates as unknown. Keep a separate local secret outside Git. | Typecheck passed. 18 D8 tests and 164/164 overall passed. Isolated clinic_test run processed 3,539 patients in 8 batches in 207.61 ms. All accepted, 0 warnings, rejections, duplicates or corrections. Confirmed 3,539 distinct tokens and rollback. | `9435431` |
+| D9 | Implemented condition processing and shared D8/D9 batch, date, duplicate, issue, statistics and test setup helpers. | Check links within the run. Keep 6–18 digit codes and reviewed clinical labels independently. Flag unknown labels without storing free text. Never infer a code from a label. | Typecheck and 169/169 tests passed, including 5 new cases. Rolled back isolated run after 35,874 accepted events in 72 batches, no issues. Database and independent CSV counts both found 382 distinct patients for 44054006. | Pending |
