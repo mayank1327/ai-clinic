@@ -13,6 +13,11 @@ export async function migrate(pool: Pool, directory = "migrations") {
     const seen = new Set(applied.rows.map(row => row.filename));
     for (const file of files) {
       if (seen.has(file)) continue;
+      if (file === "007_research_access.sql") {
+        const password = process.env.RESEARCH_PASSWORD;
+        if (!password?.trim()) throw new Error("RESEARCH_PASSWORD is required.");
+        await client.query("SELECT set_config('clinic.research_password', $1, true)", [password]);
+      }
       await client.query(await readFile(join(directory, file), "utf8"));
       await client.query("INSERT INTO schema_migrations (filename) VALUES ($1)", [file]);
     }

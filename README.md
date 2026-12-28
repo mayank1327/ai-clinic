@@ -5,7 +5,7 @@ first command only on a fresh checkout. Keep the generated password local.
 The default port is 55432. See `.env.example` for settings.
 
 ```sh
-(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\nPSEUDONYM_KEY=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
+(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\nPSEUDONYM_KEY=%s\nRESEARCH_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
 npm ci
 docker compose up -d --wait
 npm run typecheck
@@ -17,6 +17,22 @@ Compose initializes `clinic` and `clinic_test` on the first start of its volume.
 Changing the password in the file alone will not change an existing database.
 Jest uses `clinic_test`. Both migration and test commands compile TypeScript first.
 Use `docker compose stop` to stop PostgreSQL without removing local data.
+
+## Research database access
+
+For existing checkouts, add a separate random `RESEARCH_PASSWORD` to the
+ignored `.env` before migration. Generate it once with `openssl rand -hex 32`.
+Migration 007 creates the local `clinic_research` login once per PostgreSQL
+cluster. Development and test databases share the login. Keep the password
+stable. Editing the file alone does not rotate an existing role's password.
+
+Use `createResearchPool()` and `withResearchDataset` for internal reads.
+Only the research views expose clinical fields to this login. Each operation
+checks availability and reads one snapshot in a read-only repeatable-read
+transaction. Connection acquisition is limited to 5 seconds, each statement
+to 15 seconds and idle transactions to 30 seconds. No active run or a failed
+database operation produces `dataset_unavailable`. The login can read protected
+row-level fields needed for counts, so keep its credentials server-side.
 
 ## Run the import
 
