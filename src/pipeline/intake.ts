@@ -93,7 +93,7 @@ async function* readFileRecords(directory: string, file: SourceFile): AsyncGener
   }
 }
 
-export async function* readCsvBatches(directory: string, batchSize = 500): AsyncGenerator<CsvBatch> {
+export async function* readCsvFiles(directory: string, batchSize = 500) {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw new RangeError("Invalid batch size");
   const files = [];
   try {
@@ -105,23 +105,33 @@ export async function* readCsvBatches(directory: string, batchSize = 500): Async
     }
 
     for (const { sourceFile, reader, first } of files) {
-      if (first.done) {
-        yield { sourceFile, records: [], warning: "header_only" };
-        continue;
-      }
-      let records: CsvRecord[] = [];
-      let current: IteratorResult<CsvRecord> = first;
-      while (!current.done) {
-        records.push(current.value);
-        if (records.length === batchSize) {
-          yield { sourceFile, records };
-          records = [];
-        }
-        current = await reader.next();
-      }
-      if (records.length) yield { sourceFile, records };
+      yield { sourceFile, batches: batchesForFile(sourceFile, reader, first, batchSize) };
     }
   } finally {
     for (const { reader } of files) await reader.return(undefined);
   }
+}
+
+async function* batchesForFile(
+  sourceFile: SourceFile, reader: AsyncGenerator<CsvRecord>, first: IteratorResult<CsvRecord>, batchSize: number,
+): AsyncGenerator<CsvBatch> {
+  if (first.done) {
+    yield { sourceFile, records: [], warning: "header_only" };
+    return;
+  }
+  let records: CsvRecord[] = [];
+  let current: IteratorResult<CsvRecord> = first;
+  while (!current.done) {
+    records.push(current.value);
+    if (records.length === batchSize) {
+      yield { sourceFile, records };
+      records = [];
+    }
+    current = await reader.next();
+  }
+  if (records.length) yield { sourceFile, records };
+}
+
+export async function* readCsvBatches(directory: string, batchSize = 500): AsyncGenerator<CsvBatch> {
+  for await (const file of readCsvFiles(directory, batchSize)) yield* file.batches;
 }

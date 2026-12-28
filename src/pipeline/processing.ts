@@ -3,6 +3,14 @@ import type { CsvBatch, CsvRecord, SourceFile } from "./intake";
 import type { createProtector } from "./privacy";
 import { calendarDate } from "./dates";
 
+export class ProcessingDatabaseError extends Error {}
+
+function safeFailure(error: unknown, message: string) {
+  return error instanceof Error && "code" in error
+    ? new ProcessingDatabaseError(message)
+    : new Error(message);
+}
+
 export type Protector = ReturnType<typeof createProtector>;
 export type Issue = {
   field: string | null;
@@ -57,8 +65,8 @@ export async function startFile(
         row_number bigint PRIMARY KEY, patient_id bytea, fingerprint bytea,
         data jsonb, issues jsonb NOT NULL
       ) ON COMMIT DROP`);
-  } catch {
-    throw new Error(`Cannot initialize ${label} processing.`);
+  } catch (error) {
+    throw safeFailure(error, `Cannot initialize ${label} processing.`);
   }
 
   let finished = false;
@@ -73,8 +81,8 @@ export async function startFile(
           SELECT "row", decode(id, 'hex'), decode(fingerprint, 'hex'), data, issues
           FROM jsonb_to_recordset($1) AS r("row" bigint, id text, fingerprint text, data jsonb, issues jsonb)
         `, [JSON.stringify(rows)]);
-      } catch {
-        throw new Error(`Cannot process ${label} batch.`);
+      } catch (error) {
+        throw safeFailure(error, `Cannot process ${label} batch.`);
       }
     },
 
@@ -86,8 +94,8 @@ export async function startFile(
         const result = await summarize(db, runId, file, stored);
         await db.query("DROP TABLE pg_temp.record_stage");
         return result;
-      } catch {
-        throw new Error(`Cannot finalize ${label} records.`);
+      } catch (error) {
+        throw safeFailure(error, `Cannot finalize ${label} records.`);
       }
     },
   };
