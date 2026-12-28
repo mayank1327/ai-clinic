@@ -1,6 +1,6 @@
 # Dumroo Mini Clinical Data Platform
 
-**Status — D3 verified.** Manual review and commit pending. D4 has not started.
+**Status — D4 verified.** Manual review and commit pending. D5 has not started.
 
 The operator imports four CSVs into one PostgreSQL database. Researchers query the latest verified dataset through a count-only API. The required diabetes question is the end-to-end test.
 
@@ -66,7 +66,7 @@ For each schema check, migrate a fresh test database and exercise valid and inva
   - **Verify** repeated events survive, blank identities fail and a cross-run patient link fails.
   - **Commit** `feat: store diagnosis events with patient integrity checks`
 
-- [ ] **D4 — Preserve prescription history** · `migrations/004_medications.sql`
+- [x] **D4 — Preserve prescription history** · `migrations/004_medications.sql`
   - Store event key, patient link, RxNorm code, safe formulation, generic ingredients and nullable start and stop. Require medicine identity. Support multiple ingredients without multiplying prescription rows. Index run, patient and start for earliest-use queries.
   - **Verify** repeated prescriptions, combination products and missing dates are representable. Reject an unknown patient.
   - **Commit** `feat: model prescriptions and generic ingredients`
@@ -186,4 +186,5 @@ Append one entry per module. Record actual mistakes, rejected suggestions and co
 | S0 | Configured Git exclusions, TypeScript, Compose, database access, migrations, Jest and setup notes. Reviewed unstaged files. | Separate clinic_test database with a name check before test migrations. Pinned Jest 30.4.2 following npm audit advice. Moderate development findings fell from 18 to 10 and remain open. | Clean npm ci, typecheck and build passed. PostgreSQL healthy. Ran migrations twice with no application schemas yet. Jest 3/3 passed including rollback. Git exclusions verified. Production audit reported zero findings. | `308914d` |
 | D1 | Designed and reviewed pipeline_runs, its summary constraint, partial unique index and integration tests. Documented fields in README. | Derive run totals from reconciled file counts. Allow overlapping rule counts and partial summaries on failure. Limit failures to fixed codes. | Sandbox initially blocked localhost. Authorized rerun passed. Final build and 30/30 tests passed, including 27 D1 cases. Development migration succeeded. | `c6a924b` |
 | D2 | Reviewed aggregate completeness and distinct counts for all 25 patient columns. Designed patients, documented retention decisions and tested database constraints. | Keep nullable event-relevant dates and recorded gender. Replace Id with a 32-byte token scoped by run in the primary key. Omit 21 fields to reduce linkage risk. Token generation remains in D8. | Typecheck passed. 17 D2 tests passed, 47/47 overall. Local development migration succeeded. | `915bac0` |
-| D3 | Reviewed all six source columns and implemented and tested the conditions schema. | Use a generated event key and nonunique indexes. The 2,401 repeated patient/code pairs included no exact row duplicates. Retain same-day events and allow missing dates. | Typecheck and development migration passed. 16 D3 tests passed, 63/63 overall, including cross-run rejection. | Pending |
+| D3 | Reviewed all six source columns and implemented and tested the conditions schema. | Use a generated event key and nonunique indexes. The 2,401 repeated patient/code pairs included no exact row duplicates. Retain same-day events and allow missing dates. | Typecheck and development migration passed. 16 D3 tests passed, 63/63 overall, including cross-run rejection. | `0a262a2` |
+| D4 | Profiled all 13 columns, designed the medication schema and tested combination and repeat prescriptions. Simplified test inputs to named fields. | Keep ingredient arrays, protected encounter links, dispensing counts and reason codes. Omit payer, financial amounts and redundant reason labels. D10 must address 70 reversed date pairs. | Typecheck and development migration passed. 18 D4 tests passed, 81/81 overall. | Pending |

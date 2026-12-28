@@ -98,3 +98,40 @@ The index on `(run_id, patient_id)` supports patient history and foreign key
 checks without requiring a code. Neither collapses events. Source duplicate
 detection, token generation, safe label handling and invalid-date decisions
 belong to processing.
+
+## Medications
+
+Each prescription has a generated `event_id bigint` primary key and a required
+`run_id bigint`. A composite foreign key links the run and patient to one
+patient record. Repeated prescriptions, including same-day events, remain
+distinct. All fields below except the patient link are nullable.
+
+| medications.csv column | Decision and purpose |
+|---|---|
+| PATIENT | Replace with protected `patient_id bytea` for same-run linkage. |
+| ENCOUNTER | Replace with a 32-byte `encounter_id bytea` token for visit-level linkage. |
+| PAYER | Omit. No insurer comparison requires this additional linkage. |
+| CODE | Keep RxNorm `code text` to distinguish products. |
+| DESCRIPTION | Keep the original safe `description text` for dose and formulation. At least one of code or description must be present. |
+| START | Keep finite `start_date date` for earliest exposure. Missing starts leave timing uncertain. |
+| STOP | Keep finite `stop_date date` for duration. It cannot precede a known start. |
+| BASE_COST | Omit. Product price is unnecessary for exposure research. |
+| PAYER_COVERAGE | Omit. Reimbursement adds sensitive insurance information. |
+| DISPENSES | Keep nonnegative `dispenses integer` for dispensing frequency. It does not establish consumption. |
+| TOTALCOST | Omit. No spending analysis is defined and precise totals can help identify records. |
+| REASONCODE | Keep `reason_code text` for indication studies. It does not establish a diagnosis in conditions. |
+| REASONDESCRIPTION | Omit. In this file each reason code has one label. Avoid retaining extra text. A future label-only reason cannot be queried with this schema. |
+
+The nullable `generic_names text[]` holds verified ingredients together on one
+prescription. Null means unresolved. A populated array must be one-dimensional
+and contain no null or empty elements. D10 handles normalization, missing
+values, conflicting dates and duplicate decisions.
+
+The B-tree on `(run_id, patient_id, start_date)` supports patient history and
+earliest known starts. The GIN index on `generic_names` supports containment
+queries for an ingredient in both single and combination products. A minimum
+alone ignores missing dates and cannot establish eligibility in that case.
+
+Across 371,210 rows, 9,428 patient/code pairs repeat, 11,819 stops are blank,
+70 stops precede their start day and 83,270 rows lack both reason fields.
+Three medication codes have more than one description.
