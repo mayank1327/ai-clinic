@@ -1,6 +1,6 @@
 # Dumroo Mini Clinical Data Platform
 
-**Status — D1 verified.** Manual review and commit pending. D2 has not started.
+**Status — D2 verified.** Manual review and commit pending. D3 has not started.
 
 The operator imports four CSVs into one PostgreSQL database. Researchers query the latest verified dataset through a count-only API. The required diabetes question is the end-to-end test.
 
@@ -56,7 +56,7 @@ For each schema check, migrate a fresh test database and exercise valid and inva
   - **Verify** two inactive runs coexist. A second active run and an active failed run both fail.
   - **Commit** `feat: track import runs and enforce a single active dataset`
 
-- [ ] **D2 — Define protected patients** · `migrations/002_patients.sql`
+- [x] **D2 — Define protected patients** · `migrations/002_patients.sql`
   - Use a composite primary key on run and protected patient ID, with a run foreign key. Allow missing birth and death dates. Reject stored dates in impossible order. Exclude direct identifiers.
   - **Verify** the same reference works across runs and fails twice within one run. Check nullable dates and inspect columns for identifying fields.
   - **Commit** `feat: define protected patients per import run`
@@ -184,4 +184,5 @@ Append one entry per module. Record actual mistakes, rejected suggestions and co
 | Understanding review | Compared context, official brief and aggregate CSV findings | Review fields individually for research utility and privacy. Preserve separate clinical events because repeated codes can represent separate visits. | 2,401 repeated patient–diagnosis pairs and no exact condition duplicates. Separate tracker unavailable. | None |
 | Planning | Organized the approved scope into sequential modules with acceptance checks | Keep one database, one CLI and one count endpoint. Use this file as the working checklist and AI log. | Planning only. No implementation tests run. | None |
 | S0 | Configured Git exclusions, TypeScript, Compose, database access, migrations, Jest and setup notes. Reviewed unstaged files. | Separate clinic_test database with a name check before test migrations. Pinned Jest 30.4.2 following npm audit advice. Moderate development findings fell from 18 to 10 and remain open. | Clean npm ci, typecheck and build passed. PostgreSQL healthy. Ran migrations twice with no application schemas yet. Jest 3/3 passed including rollback. Git exclusions verified. Production audit reported zero findings. | `308914d` |
-| D1 | Designed and reviewed pipeline_runs, its summary constraint, partial unique index and integration tests. Documented fields in README. | Derive run totals from reconciled file counts. Allow overlapping rule counts and partial summaries on failure. Limit failures to fixed codes. | Sandbox initially blocked localhost. Authorized rerun passed. Final build and 30/30 tests passed, including 27 D1 cases. Development migration succeeded. | Pending |
+| D1 | Designed and reviewed pipeline_runs, its summary constraint, partial unique index and integration tests. Documented fields in README. | Derive run totals from reconciled file counts. Allow overlapping rule counts and partial summaries on failure. Limit failures to fixed codes. | Sandbox initially blocked localhost. Authorized rerun passed. Final build and 30/30 tests passed, including 27 D1 cases. Development migration succeeded. | `c6a924b` |
+| D2 | Reviewed aggregate completeness and distinct counts for all 25 patient columns. Designed patients, documented retention decisions and tested database constraints. | Keep nullable event-relevant dates and recorded gender. Replace Id with a 32-byte token scoped by run in the primary key. Omit 21 fields to reduce linkage risk. Token generation remains in D8. | Typecheck passed. 17 D2 tests passed, 47/47 overall. Local development migration succeeded. | Pending |

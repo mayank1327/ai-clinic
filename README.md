@@ -41,3 +41,34 @@ Only use application-defined codes. The database checks their format, not their 
 These constraints check the stored state. Comparing counts to source records,
 enforcing lifecycle transitions and switching datasets atomically belong to the
 publishing step.
+
+## Patients
+
+A patient belongs to one import through the required `run_id bigint` foreign key
+to `pipeline_runs`. The primary key on `(run_id, patient_id)` supports lookups
+by run or by run and patient. It allows the same protected identity in later
+imports. No additional index is needed for these lookups.
+
+| patients.csv columns | Decision | Research use or reason for omission |
+|---|---|---|
+| Id | Replace with required `patient_id bytea` | A stable 32-byte token links clinical events without retaining the source ID. |
+| BIRTHDATE | Keep as nullable `birth_date date` | Exact age on any event date requires the birthday. |
+| DEATHDATE | Keep as nullable `death_date date` | Supports time to recorded death after an event. Missing does not mean alive. |
+| GENDER | Keep as nullable `gender text` | Compare treatment or testing rates by recorded gender. Do not infer sex or restrict categories to this sample. |
+| SSN, DRIVERS, PASSPORT | Omit | Direct identifiers are unnecessary for linking records. |
+| PREFIX, FIRST, LAST, SUFFIX, MAIDEN | Omit | Names and titles add identification risk without a clinical purpose. |
+| BIRTHPLACE, ADDRESS, CITY, COUNTY, ZIP, LAT, LON | Omit | Location details can identify people. No geographic analysis is required. |
+| STATE | Omit | No regional comparison is defined. This sample contains one state. |
+| MARITAL | Omit | A personal attribute with no defined use or effective date. |
+| RACE, ETHNICITY | Omit | A disparities study could justify these sensitive fields. No such analysis is currently defined, and combinations can reveal small groups. |
+| HEALTHCARE_EXPENSES, HEALTHCARE_COVERAGE | Omit | No cost study is defined. The amounts are highly distinctive and lack event timing. |
+
+In this copy, 2,000 of 3,539 patients lack a death date. Every expense total is
+unique. These are observations about the input, not constraints on future files.
+
+Dates must be finite and death cannot precede birth when both are known.
+Gender must contain a non-whitespace character when present. The database
+checks token length only. D8 will generate a secret-backed patient token
+independent of the run, normalize missing values, flag unreliable dates and
+validate safe gender categories. Exact dates and stable tokens still pose
+linkage risk. Keep them internal and return aggregate results only.
